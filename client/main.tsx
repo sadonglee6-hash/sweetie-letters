@@ -85,11 +85,11 @@ function App() {
   useEffect(() => {
     setSoundScene(room);
     document.title = {
-      street: "Sweetie! · 甜心来信",
-      lobby: "店内 · Sweetie!",
-      gallery: "灵感橱窗 · Sweetie!",
-      album: "照片墙 · Sweetie!",
-      workshop: "蛋糕制作室 · Sweetie!",
+      street: "Sweetie · 沉浸式互动蛋糕店",
+      lobby: "店内 · Sweetie · 沉浸式互动蛋糕店",
+      gallery: "灵感橱窗 · Sweetie · 沉浸式互动蛋糕店",
+      album: "照片墙 · Sweetie · 沉浸式互动蛋糕店",
+      workshop: "蛋糕制作室 · Sweetie · 沉浸式互动蛋糕店",
     }[room];
     document.body.dataset.page = room === "workshop" ? "edit" : room;
     if (room === "lobby" && !useGame.getState().visited) setLine("welcome");
@@ -323,7 +323,7 @@ function App() {
               <span>
                 {
                   {
-                    street: "甜心来信",
+                    street: "沉浸式互动蛋糕店",
                     lobby: "接待大厅",
                     gallery: "灵感橱窗",
                     album: "我的作品",
@@ -368,7 +368,7 @@ function App() {
       </div>
       {modal && (
         <Panel
-          title={titles[modal] || "Sweetie!"}
+          title={titles[modal] || "Sweetie"}
           close={close}
           wide={["book", "album", "materials"].includes(modal)}
         >

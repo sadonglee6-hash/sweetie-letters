@@ -54,7 +54,7 @@ async function postcard(work) {
   ctx.strokeRect(x - 1, y - 1, w + 2, h + 2);
   ctx.fillStyle = "#733f3e";
   ctx.font = "italic 50px Georgia";
-  ctx.fillText("Sweetie!", x, 1190);
+  ctx.fillText("Sweetie", x, 1190);
   ctx.textAlign = "right";
   ctx.fillStyle = "#875e51";
   ctx.font = '32px "Songti SC",serif';

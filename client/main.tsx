@@ -543,7 +543,21 @@ async function startGame() {
   createRoot(document.getElementById("root")!).render(<App />);
 }
 startGame();
-if (import.meta.env.PROD && "serviceWorker" in navigator)
-  window.addEventListener("load", () =>
-    navigator.serviceWorker.register("./sw.js").catch(() => {}),
-  );
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  const workers = navigator.serviceWorker;
+  workers.register("./sw.js", { updateViaCache: "none" }).then(registration => {
+    const warm = () => workers.controller?.postMessage("warm-offline");
+    let lastCheck = 0;
+    function check() {
+      if (document.hidden || !navigator.onLine || Date.now() - lastCheck < 15000) return;
+      lastCheck = Date.now();
+      registration.update().catch(() => {});
+      warm();
+    }
+    workers.addEventListener("controllerchange", warm);
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("pageshow", check);
+    window.addEventListener("online", check);
+    if (workers.controller) check();
+  }).catch(() => {});
+}

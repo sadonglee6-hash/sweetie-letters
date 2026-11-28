@@ -12,7 +12,7 @@ import {
   workPayload,
   type Room,
 } from "./state";
-import { blankDesign, creamBowls } from "../src/recipes.js";
+import { blankDesign, creamBowls, storyRecipes } from "../src/recipes.js";
 import { recoverProgress } from "../src/progress.js";
 import { readLocal } from "../src/storage.js";
 import {
@@ -40,14 +40,18 @@ const titles: Record<string, string> = {
   specimen: "转动实物",
 };
 const loading = <p className="loading-ink">正在准备转台…</p>;
+function linkedCakeIndex() {
+  const match = /^#gallery\/(\d+)$/.exec(location.hash);
+  return match ? storyRecipes.findIndex(r => r.id === Number(match[1])) : -1;
+}
 function App() {
   const [room, setRoom] = useState<Room>(route),
-    [modal, setModal] = useState(""),
+    [modal, setModal] = useState(() => linkedCakeIndex() >= 0 ? "book" : ""),
     [line, setLine] = useState(""),
     [auto, setAuto] = useState(false),
     [pins, showPins] = useState(false),
-    [bookIndex, index] = useState(0),
-    [guide, setGuide] = useState(false),
+    [bookIndex, index] = useState(() => Math.max(0, linkedCakeIndex())),
+    [bookMode, setBookMode] = useState<"model" | "recipe" | "story">(() => linkedCakeIndex() >= 0 ? "model" : "story"),
     [audio, updateAudio] = useState(audioSettings),
     [ingredient, selectIngredient] = useState("奶油"),
     [message, setMessage] = useState("");
@@ -55,7 +59,12 @@ function App() {
     after = useRef<() => void>(null);
   useEffect(() => {
     const hash = () => {
-      setModal("");
+      const cake = linkedCakeIndex();
+      if (cake >= 0) {
+        index(cake);
+        setBookMode("model");
+      }
+      setModal(cake >= 0 ? "book" : "");
       setLine("");
       setRoom(route());
       window.scrollTo(0, 0);
@@ -104,13 +113,14 @@ function App() {
   }
   function openBook(i = 0, g = false) {
     index(i);
-    setGuide(g);
+    setBookMode(g ? "recipe" : "story");
     setModal("book");
     play("paper");
   }
   function close() {
     setModal("");
     if (room === "album") go("lobby");
+    else if (linkedCakeIndex() >= 0) go("gallery");
   }
   function sound(key: string, value: any) {
     setAudio(key, value);
@@ -364,7 +374,7 @@ function App() {
         >
           {modal === "book" && (
             <Suspense fallback={loading}>
-              <Book initial={bookIndex} guide={guide} />
+              <Book key={bookIndex + bookMode} initial={bookIndex} initialMode={bookMode} />
             </Suspense>
           )}
           {modal === "album" && (

@@ -1323,7 +1323,10 @@ export async function createEditor(root, payload, app) {
       const staged = stageDesign(recipe.design, n);
       snapshot();
       for (let i = guideProgress + 1; i <= n; i++) {
-        if (i === 1) d.fillings = clone(staged.fillings);
+        if (i === 1) {
+          d.fillings = clone(staged.fillings);
+          if (staged.fillingPieces) d.fillingPieces = clone(staged.fillingPieces);
+        }
         if (i === 2)
           Object.assign(d, {
             coverage: staged.coverage,

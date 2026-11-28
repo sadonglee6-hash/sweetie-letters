@@ -1,4 +1,5 @@
 import * as T from "three";
+import { berrySkin, uprightStrawberry } from "./strawberry-materials.js";
 import { crumbMaps } from "./baked-materials.js";
 import { coverStamp, coverTypes } from "./cover-stamps.js";
 import {
@@ -356,45 +357,14 @@ function cherry(g) {
 }
 
 function strawberry(g, leafy = true) {
-  const aRad = (t) =>
-    0.151 * Math.pow(Math.sin(Math.PI * t), 0.69) * (1.25 - 0.66 * t);
-  mesh(
-    g,
-    profileGeometry(
-      (a, t) => {
-        const r = aRad(t) * (1 + 0.018 * Math.sin(3 * a + 1.2));
-        return [
-          r * Math.cos(a) + 0.018 * t * t,
-          0.325 * t - 0.006,
-          r * Math.sin(a) * 0.88,
-        ];
-      },
-      40,
-      27,
-    ),
-    material("#b92233", "fruit"),
-  );
-  const sm = material("#f7cd83", "seed");
-  for (let row = 1; row <= 8; row++) {
-    const t = row / 9.5,
-      n = Math.max(5, Math.round(aRad(t) * 105));
-    for (let i = 0; i < n; i++) {
-      const a = ((i + 0.42 * (row % 2)) / n) * TAU,
-        r = aRad(t) * (1 + 0.018 * Math.sin(3 * a + 1.2));
-      const s = oval(
-        g,
-        sm,
-        (r + 0.001) * Math.cos(a) + 0.018 * t * t,
-        t * 0.325 - 0.006,
-        (r + 0.001) * Math.sin(a) * 0.88,
-        0.003,
-        0.0057,
-        0.0026,
-        8,
-      );
-      s.rotation.y = -a;
-    }
-  }
+  const radius = t => {
+    const u = 0.20 + t * 0.80;
+    return 0.151 * Math.max(0, Math.sin(Math.PI * u)) ** 0.66 * (1.32 - 0.73 * u);
+  };
+  mesh(g, profileGeometry((a, t) => {
+    const r = radius(t) * (1 + 0.031 * Math.sin(3 * a + 1.3 * t) + 0.016 * Math.cos(5 * a - t));
+    return [r * Math.cos(a) + 0.021 * t * t, 0.323 * t - 0.005, r * Math.sin(a) * 0.91];
+  }, 48, 30), berrySkin);
   if (!leafy) return;
   for (let i = 0; i < 6; i++)
     leaf(
@@ -416,68 +386,16 @@ function daisy(g, color = "#fcf5d9") {
 }
 
 function rosette(g, color) {
-  const m = material(color),
-    cent = (t) => {
-      const angle = TAU * (1.7 * t + 0.13),
-        r = 0.077 * (1 - t) ** 0.82;
-      return v(
-        Math.cos(angle) * r + 0.018 * t * t,
-        0.041 + 0.105 * t + 0.04 * t * t * t,
-        Math.sin(angle) * r,
-      );
-    };
-  const p = [],
-    uv = [],
-    idx = [],
-    rows = 78,
-    cols = 24;
-  for (let j = 0; j <= rows; j++) {
-    const t = j / rows,
-      c = cent(t),
-      tangent = cent(Math.min(1, t + 0.001))
-        .sub(cent(Math.max(0, t - 0.001)))
-        .normalize();
-    const ang = TAU * (1.7 * t + 0.13),
-      radial = v(Math.cos(ang), 0, Math.sin(ang));
-    radial.addScaledVector(tangent, -tangent.dot(radial)).normalize();
-    const b = tangent.clone().cross(radial).normalize();
-    const section =
-      0.057 *
-      (0.24 + 0.76 * (1 - t) ** 0.65) *
-      Math.min(1, 0.55 + t * 20) *
-      Math.min(1, (1 - t) * 16);
-    for (let i = 0; i <= cols; i++) {
-      const a = (i / cols) * TAU,
-        rr = section * (1 + 0.17 * Math.cos(8 * a - 0.5 * t));
-      const point = c
-        .clone()
-        .addScaledVector(radial, rr * Math.cos(a))
-        .addScaledVector(b, rr * Math.sin(a));
-      p.push(point.x, Math.max(0.002, point.y), point.z);
-      uv.push(i / cols, t);
-      if (i < cols && j < rows) {
-        const k = j * (cols + 1) + i,
-          n = k + cols + 1;
-        idx.push(k, k + 1, n, k + 1, n + 1, n);
-      }
-    }
-  }
-  const geo = new T.BufferGeometry();
-  geo.setAttribute("position", new T.Float32BufferAttribute(p, 3));
-  geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  mesh(g, geo, m);
-  const core = profileGeometry(
-    (a, t) => {
-      const r = 0.097 * (1 - t) ** 0.69;
-      return [r * Math.cos(a), 0.153 * t, r * Math.sin(a)];
-    },
-    30,
-    15,
-  );
-  mesh(g, core, m);
-  oval(g, m, 0, 0.022, 0, 0.096, 0.026, 0.099);
+  const cream = profileGeometry((angle, t) => {
+    // A star nozzle leaves broad, continuous folds as the wrist turns and lifts.
+    const phase = 7 * (angle - 2.35 * t);
+    const folds = 1 + 0.145 * Math.cos(phase) + 0.035 * Math.cos(2 * phase);
+    const foot = 0.74 + 0.26 * Math.min(1, t / 0.13);
+    const radius = 0.132 * foot * (1 - t) ** 0.67 * folds;
+    const curl = 0.040 * t ** 2.8;
+    return [radius * Math.cos(angle) + curl, 0.177 * t, radius * Math.sin(angle) - curl * 0.4];
+  }, 84, 36);
+  mesh(g, cream, material(color));
 }
 
 function shell(g, color) {
@@ -951,13 +869,14 @@ export const defaultTint = {
   "pipe-field-daisy": "#fff7df",
   "satin-bow": "#f2c8ca",
 };
-export function stamp(type, custom) {
+export function stamp(type, custom, upright = false) {
   const isNumber = type === "number" || /^number-[0-9]$/.test(type);
   const color = custom || defaultTint[isNumber ? "number" : type] || "#fff1db";
-  const key = type + color;
+  const key = type + color + (upright ? ":upright" : "");
   if (stampCache.has(key)) return stampCache.get(key);
   const group = new T.Group();
-  if (coverTypes.has(type))
+  if (upright && type === "strawberry-half") uprightStrawberry(group);
+  else if (coverTypes.has(type))
     coverStamp(group, type, color, {
       mesh,
       oval,

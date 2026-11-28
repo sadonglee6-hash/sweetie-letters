@@ -17,5 +17,3 @@
 作品存储在 IndexedDB，受限环境下回退到浏览器本地存储。演示需求单包含用料、规格、表面坐标、角度、比例、包装和估价，实际制作条件及价格由蛋糕师确认。游戏不接收支付或提交商家订单。
 
 代码依赖保留各自许可证。店铺场景、Mia 和交互 UI 使用项目提供的正式美术。
-
-街边猫叫使用 George Miquilena 的实录，经降音量与淡入淡出处理。[原始录音与 CC0 授权](https://commons.wikimedia.org/wiki/File:Maullido_de_gata_hembra_joven.ogg)。

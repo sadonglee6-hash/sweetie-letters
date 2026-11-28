@@ -4,6 +4,7 @@ import {
   cakeRadiusAt as radiusAt,
   cakeParameterAt,
 } from "./cake-shapes.js";
+import { halfHeight, prepareBerryTextures } from "./strawberry-materials.js";
 import { crumbMaps, grainUV, toastTone } from "./baked-materials.js";
 import { fruitSection, sectionGeometry } from "./fruit-section.js";
 export { outline };
@@ -76,6 +77,8 @@ function dims(d) {
   let y = 0;
   for (const t of tiers) {
     t.y = y;
+    t.fillingHeight = t.h * limit(Number(d.fillingRatio) || 0.155, 0.08, 0.65);
+    t.fillingBottom = y + (t.h - t.fillingHeight) / 2;
     y += t.h;
   }
   return {
@@ -215,7 +218,7 @@ function breadMaterial(color) {
   return spongeMats.get(color);
 }
 function layerEdges(t, filled) {
-  const h = filled ? t.h * 0.155 : 0,
+  const h = filled ? t.fillingHeight : 0,
     center = t.y + t.h * 0.5;
   return { tier: t, low: center - h * 0.5, high: center + h * 0.5 };
 }
@@ -498,8 +501,12 @@ function crossSectionPieces(g, d, t, y, h, start, end, pieces) {
       const type = item.type ?? "strawberry",
         scale = limit(Number(item.scale) || 1, 0.2, 4) * 0.9;
       if (Math.abs(p.x * nx + p.z * nz) > 0.57 * scale) continue;
-      const parts = fillingPartList(type, p.color, item.color);
+      const mounted = item.mount === "rim" && type === "strawberry-half";
+      const transform = mounted ? rimFruitMatrix(item, t, d.shape) : null;
+      if (transform) transform.elements[13] -= y;
+      const parts = mounted ? stamp(type, item.color, true) : fillingPartList(type, p.color, item.color);
       const loops = fruitSection(parts, {
+        transform,
         x: p.x,
         z: p.z,
         scale,
@@ -527,7 +534,7 @@ function crossSectionPieces(g, d, t, y, h, start, end, pieces) {
 }
 function openFilling(g, d, t, assembly) {
   const { radius: r, y, h } = t,
-    fh = h * 0.155,
+    fh = t.fillingHeight,
     lower = (h - fh) * 0.5,
     top = y + lower;
   const targets = [],
@@ -597,6 +604,18 @@ function fillingPigment(kind) {
     fillings.cream
   );
 }
+function rimFruitMatrix(piece, t, shape) {
+  const a = Math.atan2(piece.z, piece.x);
+  const r = radiusAt(shape, a) * t.radius + 0.009;
+  const pose = new T.Object3D();
+  pose.position.set(r * Math.cos(a), t.fillingBottom + 0.001, r * Math.sin(a));
+  pose.rotation.y = Math.PI / 2 - a;
+  pose.rotateZ(Number(piece.rotation) || 0);
+  pose.scale.setScalar(t.fillingHeight / halfHeight * 0.97 * limit(Number(piece.scale) || 1, 0.2, 3));
+  pose.scale.x *= 1.11;
+  pose.updateMatrix();
+  return pose.matrix;
+}
 function fillingFruits(g, d, geo, assembly, painter, locations) {
   locations.clear();
   if (!assembly) return;
@@ -612,7 +631,7 @@ function fillingFruits(g, d, geo, assembly, painter, locations) {
       edge = radiusAt(d.shape, a) * tier.radius * Math.sqrt(baseline) * 0.985;
     const old =
       baseline > 0.001 && Math.hypot(p.x, p.z) <= edge
-        ? tier.h * 0.155 * 0.72
+        ? tier.fillingHeight * 0.72
         : 0;
     const relief = painter.heightAt(
       assembly.tier,
@@ -620,17 +639,19 @@ function fillingFruits(g, d, geo, assembly, painter, locations) {
       (p.x / tier.radius) * 0.5 + 0.5,
       (p.z / tier.radius) * 0.5 + 0.5,
     );
-    const base = tier.y + tier.h * 0.4225 + Math.max(old, relief) + 0.004;
+    const base = tier.fillingBottom + Math.max(old, relief) + 0.004;
     const type = piece.type || "strawberry";
     const fac = limit(Number(piece.scale) || 1, 0.2, 4) * 0.9;
-    const xform = new T.Matrix4().compose(
+    const upright = piece.mount === "rim" && type === "strawberry-half";
+    const xform = upright ? rimFruitMatrix(piece, tier, d.shape) : new T.Matrix4().compose(
       v(p.x, base, p.z),
       new T.Quaternion().setFromAxisAngle(up, Number(piece.rotation) || 0),
       v(fac, fac, fac),
     );
     const id = piece.id ?? "filling-" + assembly.tier + "-" + i;
-    locations.set(id, v(p.x, base + 0.1 * fac, p.z));
-    for (const part of fillingPartList(type, p.color, piece.color)) {
+    locations.set(id, upright ? v(0, halfHeight / 2, 0).applyMatrix4(xform) : v(p.x, base + 0.1 * fac, p.z));
+    const parts = upright ? stamp(type, piece.color, true) : fillingPartList(type, p.color, piece.color);
+    for (const part of parts) {
       if (!batches.has(part)) batches.set(part, []);
       batches.get(part).push({ id, xform });
     }
@@ -740,6 +761,7 @@ function spatialFillingBelt(
           z / t.radius,
           radiusAt,
           tint,
+          t.fillingHeight / t.h,
         ),
         mid = y + h * c.height;
       const bottom = y + seamShift(seams, y, x, z),
@@ -799,7 +821,7 @@ function buildCake(g, d, cut, geometry, assembly = null) {
     const { radius: r, y, h } = t,
       fill = d.fillings?.[i],
       hasFill = fill && fill !== "none";
-    const fillingH = hasFill ? h * 0.155 : 0;
+    const fillingH = hasFill ? t.fillingHeight : 0;
     const lower = (h - fillingH) * 0.5,
       spongeMat = breadMaterial(
         flavors[d.layerFlavors?.[i] ?? d.flavor] || flavors.vanilla,
@@ -1951,7 +1973,7 @@ function anchor(d, geo, item) {
       (Number(d.coverage) > 0 ? (d.finish === "drip" ? 0.025 : 0.013) : 0.001);
     if (item.restsOn) {
       const pedestal = d.items?.find(
-        (other) => other.id === item.restsOn && other.type === "pipe-kiss",
+        (other) => other.id === item.restsOn && ["pipe-kiss", "pipe-star"].includes(other.type),
       );
       const q = pedestal?.point;
       if (
@@ -1960,7 +1982,8 @@ function anchor(d, geo, item) {
         Math.abs((q.y ?? 1) - (p.y ?? 1)) < 0.04 &&
         Math.hypot((q.x || 0) - (p.x || 0), (q.z || 0) - (p.z || 0)) < 0.095
       ) {
-        surfaceY += 0.105 * (Number(pedestal.scale) || 1) * 1.27;
+        const seatedHeight = pedestal.type === "pipe-star" ? 0.154 : 0.105;
+        surfaceY += seatedHeight * (Number(pedestal.scale) || 1) * 1.27;
       }
     }
     normal.copy(up);
@@ -2005,8 +2028,15 @@ function anchor(d, geo, item) {
   } else {
     solver.quaternion.setFromUnitVectors(up, normal);
     solver.rotateY(Number(item.rotation) || 0);
+    if (normal.y > 0.55 && item.lean) solver.rotateZ(limit(item.lean, -0.4, 0.4));
   }
   const s = limit(Number(item.scale) || 1, 0.12, 6) * 1.27;
+  if (normal.y < 0.55 && item.type === "strawberry-half") {
+    solver.rotation.set(0, Math.atan2(normal.x, normal.z), 0);
+    solver.rotateZ(Number(item.rotation) || 0);
+    solver.position.y -= halfHeight * s * 0.5;
+    solver.position.addScaledVector(normal, 0.005);
+  }
   solver.scale.setScalar(s);
   solver.updateMatrix();
   return solver.matrix.clone();
@@ -2050,10 +2080,23 @@ function stampBatches(g, d, geo, cut) {
   };
   const gapFrom = cut ? cutAngle(plan.end) : 0,
     gapTo = cut ? cutAngle(plan.start) : 0;
+  const inOpening = angle => cut && (angle - gapFrom + TAU) % TAU < (gapTo - gapFrom + TAU) % TAU;
+  for (const [i, tier] of geo.tiers.entries()) {
+    if (!d.fillings?.[i] || d.fillings[i] === "none") continue;
+    for (const piece of d.fillingPieces?.[i] || []) {
+      if (piece?.mount !== "rim" || piece.type !== "strawberry-half") continue;
+      if (inOpening(Math.atan2(piece.z, piece.x))) continue;
+      const matrix = rimFruitMatrix(piece, tier, d.shape);
+      for (const part of stamp(piece.type, piece.color, true)) {
+        if (!batches.has(part)) batches.set(part, []);
+        batches.get(part).push({ matrix, id: null });
+      }
+    }
+  }
   for (const item of d.items || []) {
     if (!item.type || !item.point) continue;
     const angle = (Math.atan2(item.point.z, item.point.x) + TAU) % TAU;
-    if (cut && (angle - gapFrom + TAU) % TAU < (gapTo - gapFrom + TAU) % TAU)
+    if (inOpening(angle))
       continue;
     const matrix = anchor(d, geo, item);
     if (
@@ -2077,7 +2120,7 @@ function stampBatches(g, d, geo, cut) {
       shadow.elements[13] += 0.0025;
       shadows.push(shadow);
     }
-    for (const part of stamp(item.type, item.color)) {
+    for (const part of stamp(item.type, item.color, item.type === "strawberry-half" && (item.point.ny ?? 1) < 0.55)) {
       if (!batches.has(part)) batches.set(part, []);
       batches.get(part).push({ matrix, id: item.id });
     }
@@ -2543,6 +2586,7 @@ export function createViewport(host, callbacks = {}) {
       d.size,
       d.height,
       d.heightRatio,
+      d.fillingRatio,
       d.layers,
       d.flavor,
       d.layerFlavors,
@@ -2569,7 +2613,7 @@ export function createViewport(host, callbacks = {}) {
           ]
         : null,
     ]);
-    const structure = [d.shape, d.size, d.height, d.heightRatio, d.layers];
+    const structure = [d.shape, d.size, d.height, d.heightRatio, d.fillingRatio, d.layers];
     if (mk !== meshKey) {
       meshKey = mk;
       disposeGroup(cake);
@@ -2650,7 +2694,8 @@ export function createViewport(host, callbacks = {}) {
       Number(d.coverage) > 0,
       d.finish === "drip",
       cut,
-      cut ? d.fillingPieces : null,
+      d.fillingPieces,
+      d.fillings,
     ]);
     if (ik !== itemKey) {
       itemKey = ik;
@@ -2810,11 +2855,11 @@ export function createViewport(host, callbacks = {}) {
       const edge =
         radiusAt(d.shape, Math.atan2(p.z, p.x)) * Math.sqrt(legacy) * 0.985;
       const base =
-        legacy > 0 && Math.hypot(p.x, p.z) <= edge ? t.h * 0.155 * 0.72 : 0;
+        legacy > 0 && Math.hypot(p.x, p.z) <= edge ? t.fillingHeight * 0.72 : 0;
       const relief = fillingPainter.heightAt(p.tier, p.face, p.u, p.v);
       return v(
         p.x * rad,
-        t.y + t.h * 0.4225 + Math.max(base, relief) + 0.006,
+        t.fillingBottom + Math.max(base, relief) + 0.006,
         p.z * rad,
       );
     }
@@ -3104,6 +3149,7 @@ export function createViewport(host, callbacks = {}) {
   for (const [evt, fn, opts] of events) canvas.addEventListener(evt, fn, opts);
   resize();
   updateDesign(defaults);
+  prepareBerryTextures().then(request);
   return {
     setDesign: updateDesign,
     animatePlacement,
@@ -3262,6 +3308,7 @@ export function createViewport(host, callbacks = {}) {
 
 const thumbCache = new Map();
 export async function ingredientThumbs(types) {
+  await prepareBerryTextures();
   const names = [...new Set(types || [])],
     missing = names.filter((t) => !thumbCache.has(t));
   if (missing.length) {

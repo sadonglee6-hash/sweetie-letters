@@ -12,14 +12,14 @@ import { play } from "../src/sound.js";
 const Model = lazy(() => import("./RecipeModel"));
 export default function Book({
   initial,
-  guide,
+  initialMode,
 }: {
   initial: number;
-  guide: boolean;
+  initialMode: "story" | "recipe" | "model";
 }) {
   const [index, choose] = useState(Math.max(0, initial)),
     [mode, setMode] = useState<"story" | "recipe" | "material" | "model">(
-      guide ? "recipe" : "story",
+      initialMode,
     ),
     [step, paginate] = useState(0);
   const r = storyRecipes[index],

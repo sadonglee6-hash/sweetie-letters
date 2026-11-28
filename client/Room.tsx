@@ -113,11 +113,10 @@ export function Scene({
       return;
     }
     if (id === "cat") {
-      play("cat");
       el.classList.remove("cat-purr");
       void el.offsetWidth;
       el.classList.add("cat-purr");
-      setHint("小猫眯起眼睛，轻轻喵了一声。");
+      setHint("小猫舒服地眯起了眼睛。");
       return;
     }
     action?.(id);

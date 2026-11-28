@@ -109,7 +109,7 @@ function meshForField(f, o) {
   const pos = [],
     uv = [],
     idx = [];
-  const bottom = o.scope === "filling" ? t.y + t.h * 0.4225 + 0.0025 : t.y;
+  const bottom = o.scope === "filling" ? t.fillingBottom + 0.0025 : t.y;
   const h = o.scope === "filling" ? 0 : t.h;
   for (let j = 0; j <= rows; j++)
     for (let i = 0; i <= cols; i++) {
@@ -802,7 +802,7 @@ export function handPaletteKnife() {
   return root;
 }
 
-export function fillingColumn(paint, base, shape, rx, rz, radiusAt, fallback) {
+export function fillingColumn(paint, base, shape, rx, rz, radiusAt, fallback, fillingRatio = 0.155) {
   const u = (rx + 1) * 0.5,
     v = (rz + 1) * 0.5,
     edge = radiusAt(shape, Math.atan2(rz, rx));
@@ -852,7 +852,7 @@ export function fillingColumn(paint, base, shape, rx, rz, radiusAt, fallback) {
     touched = true;
   }
   return {
-    height: Math.max(under ? 1 : 0, clamp((depth * 0.225) / 0.155, 0, 1)),
+    height: Math.max(under ? 1 : 0, clamp((depth * 0.225) / fillingRatio, 0, 1)),
     color: new T.Color().setRGB(
       color[0] / 255,
       color[1] / 255,

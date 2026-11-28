@@ -957,17 +957,44 @@ export const storyRecipes = [
     "入门",
     {
       flavor: "vanilla",
-      fillings: ["strawberry"],
+      fillings: ["cream"],
+      fillingRatio: 0.52,
+      fillingPieces: [Array.from({ length: 14 }, (_, i) => {
+        const a = (i + 0.12) * tau / 14;
+        return {
+          id: "fraisier-" + i, type: "strawberry-half", mount: "rim",
+          x: Math.cos(a), z: Math.sin(a),
+          scale: 0.95 + 0.045 * Math.sin(i * 2.8),
+          rotation: 0.035 * Math.sin(i * 1.7),
+        };
+      })],
       finish: "naked",
-      color: "#fff1d7",
-      height: "standard",
+      color: "#fff0d9",
+      height: "tall",
+      heightRatio: 0.40,
       card: "给平凡的一天，加一点甜。",
     },
-    ({ ring, dot, side }) => {
-      ring("pipe-shell", 24, 0.85, "#fff0d8", 1.05);
-      ring("strawberry", 6, 0.6, "#b63b39", 1.3);
-      side("strawberry-half", 12, 0.43, "#ce473c", 1.32);
-      dot("daisy", top(0, 0), "#fff0c9", 1.12);
+    ({ dot }) => {
+      const blossoms = new Set([1, 5, 8]);
+      for (let i = 0; i < 10; i++) {
+        const a = tau * (i / 10 + 0.024);
+        const x = 0.76 * Math.cos(a), z = 0.76 * Math.sin(a);
+        const cream = dot("pipe-star", top(x, z), "#fff0da", 1.87 + 0.07 * Math.sin(i), -a);
+        if (blossoms.has(i)) {
+          const flower = dot("daisy", top(x * 0.925, z * 0.925), "#fff5d9", 0.88, a);
+          flower.restsOn = cream.id;
+          flower.lean = 0.24;
+        }
+      }
+      for (const [x, z, scale, turn, lean] of [
+        [-0.47, -0.23, 1.53, 0.1, -0.15],
+        [0.05, -0.56, 1.64, 1.6, 0.14],
+        [0.48, -0.16, 1.54, 2.1, -0.09],
+        [0.29, 0.34, 1.48, 4.6, 0.15],
+        [-0.26, 0.31, 1.44, 3.7, 0.10],
+      ]) {
+        dot("strawberry-hulled", top(x, z), "#bb3030", scale, turn).lean = lean;
+      }
     },
     [],
   ),
@@ -1109,7 +1136,7 @@ for (const r of storyRecipes) {
       "蛋糕胚，准备" +
       d.layers +
       "层。",
-    "揭开蛋糕胚，添加" +
+    r.id === 101 ? "把对半切开的草莓沿模具内壁排好，切面朝外，再用香草奶油填满空隙。" : "揭开蛋糕胚，添加" +
       (d.fillings.map(label).join("、") || "香草奶油") +
       "夹心。",
     "用刮刀抹开奶油，完成" + label(d.finish) + "表面。",

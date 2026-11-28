@@ -2,7 +2,7 @@ import * as T from 'three';
 
 // Cut the actual placed fruit, including the disconnected components of a fan,
 // cluster or diced portion. Dimensions in this plane are radial distance and Y.
-export function fruitSection(parts, {x,z,rotation,scale,dx,dz,height,limit}){
+export function fruitSection(parts, {x,z,rotation,scale,dx,dz,height,limit,transform}){
   const ca=Math.cos(rotation),sa=Math.sin(rotation),nx=-dz,nz=dx;
   let lo=Infinity,hi=-Infinity;
   for(const {geometry:g} of parts){
@@ -22,15 +22,20 @@ export function fruitSection(parts, {x,z,rotation,scale,dx,dz,height,limit}){
     if(!nodes.has(kb))nodes.set(kb,{p:b,adj:[]});
     nodes.get(ka).adj.push(key);nodes.get(kb).adj.push(key);
   }
+  const transformed = new T.Vector3();
   for(const {geometry:g} of parts){
     const p=g.attributes.position,index=g.index;
     const counts=index?index.count:p.count,dist=new Float32Array(p.count),along=new Float32Array(p.count),yy=new Float32Array(p.count);
     let near=Infinity,far=-Infinity;
     for(let i=0;i<p.count;i++){
       const lx=p.getX(i)*scale,lz=p.getZ(i)*scale;
-      const wx=x+ca*lx+sa*lz,wz=z-sa*lx+ca*lz;
+      let wx=x+ca*lx+sa*lz,wz=z-sa*lx+ca*lz,wy=(p.getY(i)-lo)*vertical+height*.037;
+      if(transform){
+        transformed.fromBufferAttribute(p,i).applyMatrix4(transform);
+        wx=transformed.x;wy=transformed.y;wz=transformed.z;
+      }
       const d=wx*nx+wz*nz+0.000016;
-      dist[i]=d;along[i]=wx*dx+wz*dz;yy[i]=(p.getY(i)-lo)*vertical+height*.037;
+      dist[i]=d;along[i]=wx*dx+wz*dz;yy[i]=wy;
       near=Math.min(near,d);far=Math.max(far,d);
     }
     if(near>0||far<0)continue;

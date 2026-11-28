@@ -189,10 +189,7 @@ export function Scene({
           {room === "lobby" && (
             <>
               <img className="tablebook" alt="" src={art("ui/tablebook")} />
-              <span className="wood-radio" aria-hidden="true">
-                <i />
-                <b />
-              </span>
+              <img className="wood-radio" alt="" src={art("scenes/objects/radio")} />
             </>
           )}
           {children}
@@ -215,7 +212,6 @@ export function Scene({
         {room === "street" && (
           <>
             <div className="street-invitation">
-              <p>今天，要不要给生活加一点甜？</p>
               <button onClick={() => effect("door")} disabled={busy}>
                 推门进店 <span aria-hidden="true">→</span>
               </button>

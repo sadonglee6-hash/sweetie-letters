@@ -35,7 +35,7 @@ export default function Book({
     startWork({
       name: r.name,
       recipeId: r.id,
-      workflowVersion: 3,
+      workflowVersion: 4,
       guided: which === "guide",
       guideProgress: which === "guide" ? step : 0,
       step: which === "guide" ? step : 0,
@@ -130,7 +130,7 @@ export default function Book({
           </div>
           {mode === "recipe" ? (
             <div className="page-ink" key={step}>
-              <small>第 {step + 1} 页 / 8</small>
+              <small>第 {step + 1} 页 / {stepNames.length}</small>
               <h4>{stepNames[step]}</h4>
               <p>{r.tips[step]}</p>
               <div className="page-turn">
@@ -144,7 +144,7 @@ export default function Book({
                   上一页
                 </button>
                 <button
-                  disabled={step === 7}
+                  disabled={step === stepNames.length - 1}
                   onClick={() => {
                     paginate(step + 1);
                     play("paper");

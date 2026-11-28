@@ -233,7 +233,11 @@ export async function createEditor(root, payload, app) {
       0,
       Math.min(
         stepNames.length - 1,
-        old + (payload.workflowVersion === 2 && old >= 3 ? 1 : 0),
+        // The eight-step workflow stored mixing at index 3. Earlier seven-step
+        // drafts and new drafts use the same indices.
+        (payload.workflowVersion == null || payload.workflowVersion === 3) && old >= 3
+          ? old - 1
+          : old,
       ),
     );
   };
@@ -329,7 +333,7 @@ export async function createEditor(root, payload, app) {
       recipeId: recipe?.id,
       guided,
       guideProgress,
-      workflowVersion: 3,
+      workflowVersion: 4,
     };
   }
   function draft() {
@@ -400,7 +404,7 @@ export async function createEditor(root, payload, app) {
     );
   }
   function sync(panel = true) {
-    view?.setPackagingVisible((preview || step === 7) && showWrapped);
+    view?.setPackagingVisible((preview || step === 6) && showWrapped);
 
     view?.setDesign(d);
     if (assembly) updateAssembly();
@@ -440,11 +444,18 @@ export async function createEditor(root, payload, app) {
       const on = b.dataset.ed === "cut" ? cut : auto;
       b.classList.toggle("on", on);
       b.setAttribute("aria-pressed", on);
+      if (b.closest(".stage-tools")) {
+        const label = b.dataset.ed === "cut"
+          ? (on ? "合上蛋糕剖面" : "查看蛋糕剖面")
+          : (on ? "暂停自动旋转" : "自动旋转蛋糕");
+        b.setAttribute("aria-label", label);
+        b.removeAttribute("title");
+      }
     });
   }
   function modeOfStep() {
     if (step === 1 && assembly) return "fill";
-    return { 2: "paint", 4: "pipe", 5: "place" }[step] || "orbit";
+    return { 2: "paint", 3: "pipe", 4: "place" }[step] || "orbit";
   }
   function setMode(val) {
     mode = val;
@@ -465,7 +476,7 @@ export async function createEditor(root, payload, app) {
         ) +
         (preview
           ? "拖动旋转 · 滚轮或双指缩放"
-          : step === 6
+          : step === 5
             ? "祝福直接写在蛋糕上 · 拖动转台可换角度"
             : {
                 orbit: "拖动转台 · 滚轮缩放",
@@ -488,7 +499,7 @@ export async function createEditor(root, payload, app) {
     if (!bar || !ring) return;
     const item = selectedItem();
     const editing =
-      !preview && item && ([4, 5].includes(step) || (step === 1 && assembly));
+      !preview && item && ([3, 4].includes(step) || (step === 1 && assembly));
     const pos = editing ? view?.selectionScreenPoint?.(selected) : null;
     bar.hidden = ring.hidden = !pos?.visible;
     if (bar.hidden) return;
@@ -531,7 +542,7 @@ export async function createEditor(root, payload, app) {
             "</button>",
         )
         .join("") +
-      '<button data-ed="preview"><span class="step-n">09</span><span>成品展示</span></button>';
+      '<button data-ed="preview"><span class="step-n">08</span><span>成品展示</span></button>';
   }
   function shell() {
     root.innerHTML =
@@ -593,8 +604,8 @@ export async function createEditor(root, payload, app) {
         ? ""
         : btn(
             "next",
-            step === 7 ? "欣赏成品" : "下一步",
-            step === 7 ? "eye" : "next",
+            step === 6 ? "欣赏成品" : "下一步",
+            step === 6 ? "eye" : "next",
             "primary",
           )) +
       "</div></div></div>";
@@ -613,7 +624,7 @@ export async function createEditor(root, payload, app) {
       },
       onSelect: (key) => {
         selected = key;
-        if (!preview && (assembly || [4, 5].includes(step))) drawer();
+        if (!preview && (assembly || [3, 4].includes(step))) drawer();
         syncToolbar();
       },
       onMove: (key, p) => {
@@ -637,6 +648,7 @@ export async function createEditor(root, payload, app) {
         mutate(
           () => {
             if (change.scope === "filling") {
+              if (change.coverage > 0) d.fillings[change.tier] ||= "cream";
               d.fillingPaint ??= [];
               d.fillingCoverage ??= [];
               d.fillingPaint[change.tier] = change.paint;
@@ -673,7 +685,7 @@ export async function createEditor(root, payload, app) {
       },
       { capture: true },
     );
-    const canDrop = () => !preview && (assembly || [4, 5].includes(step));
+    const canDrop = () => !preview && (assembly || [3, 4].includes(step));
     host.addEventListener("dragover", (e) => {
       if (canDrop()) e.preventDefault();
     });
@@ -687,9 +699,9 @@ export async function createEditor(root, payload, app) {
         if (fruitKind(type)) placeFilling(p, type);
         return;
       }
-      if (step === 4 && !pipes.includes(type)) return;
+      if (step === 3 && !pipes.includes(type)) return;
       if (
-        step === 5 &&
+        step === 4 &&
         !(type in inherent) &&
         !fruitKind(type) &&
         !/^number-[0-9]$/.test(type)
@@ -699,10 +711,10 @@ export async function createEditor(root, payload, app) {
     });
     view.setStudioProps?.(!preview);
     view.setBackground(background);
-    view.setPackagingVisible((preview || step === 7) && showWrapped);
+    view.setPackagingVisible((preview || step === 6) && showWrapped);
     view.setDesign(d);
     view.setCut(cut);
-    view.cameraView(!preview && step === 6 ? "lettering" : angle);
+    view.cameraView(!preview && step === 5 ? "lettering" : angle);
     view.setAuto(auto);
     setMode(preview ? "orbit" : modeOfStep());
     drawer();
@@ -718,6 +730,10 @@ export async function createEditor(root, payload, app) {
   function placeFilling(p, type = cutFor(fillFruit)) {
     const fruit = { id: uid(), type, x: p.x, z: p.z, scale: 1, rotation: 0 };
     mutate(() => {
+      if (!d.fillings[tier]) {
+        d.fillings[tier] = "cream";
+        (d.fillingCoverage ??= [])[tier] = 0;
+      }
       d.fillingPieces ??= [];
       d.fillingPieces[tier] ??= [];
       d.fillingPieces[tier].push(fruit);
@@ -725,7 +741,7 @@ export async function createEditor(root, payload, app) {
     });
     fx("place");
   }
-  function makeItem(p, type = step === 4 ? nozzle : activeMaterial()) {
+  function makeItem(p, type = step === 3 ? nozzle : activeMaterial()) {
     return {
       id: uid(),
       type,
@@ -749,7 +765,7 @@ export async function createEditor(root, payload, app) {
       { panel: !stroke || mode !== "pipe" },
     );
     view.animatePlacement(item.id);
-    fx(step === 4 ? "pipe" : material === "sugar" ? "sugar" : "place");
+    fx(step === 3 ? "pipe" : material === "sugar" ? "sugar" : "place");
   }
   function fieldsForSelection() {
     const a = selectedItem();
@@ -905,7 +921,7 @@ export async function createEditor(root, payload, app) {
     root.querySelector(".letter-slot")?.replaceChildren();
     root
       .querySelector(".editor-grid")
-      ?.classList.toggle("is-lettering", !preview && step === 6);
+      ?.classList.toggle("is-lettering", !preview && step === 5);
     const host = root.querySelector("#drawer-body");
     if (!host) return;
     if (preview) {
@@ -994,7 +1010,7 @@ export async function createEditor(root, payload, app) {
     const title =
       '<div class="drawer-title"><small>STEP ' +
       String(step + 1).padStart(2, "0") +
-      " / 09</small><h2>" +
+      " / 08</small><h2>" +
       stepNames[step] +
       " <i>" +
       stepEnglish[step] +
@@ -1097,43 +1113,6 @@ export async function createEditor(root, payload, app) {
     }
     if (step === 3) {
       body =
-        '<div class="mix-bowl" style="--cream:' +
-        esc(d.color) +
-        ";--second:" +
-        esc(d.color2) +
-        '"><img alt="陶瓷奶油碗" src="' +
-        asset("bowl-vanilla.webp") +
-        '"><i></i></div>' +
-        btn("mix-bowl", "拿起奶油碗", "", "secondary wide") +
-        field("奶油底色", colorPicker("color", d.color)) +
-        field(
-          "配色方式",
-          toggles("finish", ["smooth", "gradient", "marble"], d.finish, {
-            smooth: "单色",
-            gradient: "渐变",
-            marble: "大理石纹",
-          }),
-        ) +
-        (["gradient", "marble"].includes(d.finish)
-          ? field("第二种颜色", colorInput("color2", d.color2, "辅色"))
-          : "") +
-        field(
-          "第三种颜色",
-          '<div class="choices">' +
-            btn("third", d.color3 ? "移除第三色" : "加入第三色", "", "chip") +
-            "</div>" +
-            (d.color3 ? colorInput("color3", d.color3, "点缀色") : ""),
-        ) +
-        field(
-          "颜色深浅",
-          '<div class="choices">' +
-            btn("lighten", "加奶油白", "", "chip") +
-            btn("deepen", "加深色", "", "chip") +
-            "</div>",
-        );
-    }
-    if (step === 4) {
-      body =
         field("裱花嘴", ingredientGrid(pipes, nozzle, "nozzle")) +
         field("奶油颜色", colorPicker("piping", pipingColor)) +
         field(
@@ -1145,7 +1124,7 @@ export async function createEditor(root, payload, app) {
         ) +
         fieldsForSelection();
     }
-    if (step === 5) {
+    if (step === 4) {
       body =
         '<div class="ingredient-tabs">' +
         Object.keys(drawers)
@@ -1177,7 +1156,7 @@ export async function createEditor(root, payload, app) {
         field("摆放大小", slider("item-size", itemSize, 0.4, 2, 0.1, "大小")) +
         fieldsForSelection();
     }
-    if (step === 6) {
+    if (step === 5) {
       body =
         '<div class="letter-home"><div class="letter-entry"><label class="text-label" for="cake-message">蛋糕题字</label><textarea rows="2" id="cake-message" aria-label="蛋糕题字" class="full-input" data-text="text" placeholder="输入祝福，可换行" maxlength="32">' +
         esc(d.text) +
@@ -1234,7 +1213,7 @@ export async function createEditor(root, payload, app) {
             "> 弧形排列</label>",
         );
     }
-    if (step === 7) {
+    if (step === 6) {
       body =
         field(
           "蛋糕底托",
@@ -1274,12 +1253,12 @@ export async function createEditor(root, payload, app) {
           ]
         : step === 2
           ? [["paint", "whisk", "刮刀"]]
-          : step === 4
+          : step === 3
             ? [
                 ["pipe", "pipe", "裱花"],
                 ["move", "move", "移动"],
               ]
-            : step === 5
+            : step === 4
               ? [
                   ["place", "plus", "放置"],
                   ["move", "move", "移动"],
@@ -1306,35 +1285,34 @@ export async function createEditor(root, payload, app) {
           "</div>"
         : "") +
       body;
-    if (step === 6) placeLetterEntry();
+    if (step === 5) placeLetterEntry();
   }
   function changeStep(n) {
-    if (n < 0 || n > 7) return;
+    if (n < 0 || n >= stepNames.length) return;
     if (preview) {
       step = n;
       resetView(false);
       return;
     }
-    const leavingLettering = step === 6;
+    const leavingLettering = step === 5;
     if (assembly || leavingLettering) view.cameraView(angle);
     assembly = false;
     updateAssembly();
     step = n;
-    if ([1, 3, 5, 7].includes(n))
+    if ([1, 4, 6].includes(n))
       root.dispatchEvent(
         new CustomEvent("sweetie:companion", {
           detail: {
             text: {
               1: "揭开蛋糕胚，把喜欢的味道藏在里面。",
-              3: "这个颜色像春天的花瓣呢！",
-              5: "草莓和奶油可是绝配。",
-              7: "好漂亮，已经有你自己的风格啦。",
+              4: "草莓和奶油可是绝配。",
+              6: "好漂亮，已经有你自己的风格啦。",
             }[n],
           },
         }),
       );
-    if (step === 7) showWrapped = true;
-    if (step === 6) {
+    if (step === 6) showWrapped = true;
+    if (step === 5) {
       auto = false;
       view.setAuto(false);
       view.cameraView("lettering");
@@ -1346,22 +1324,22 @@ export async function createEditor(root, payload, app) {
       snapshot();
       for (let i = guideProgress + 1; i <= n; i++) {
         if (i === 1) d.fillings = clone(staged.fillings);
-        if (i === 2) d.coverage = staged.coverage;
-        if (i === 2 || i === 3)
+        if (i === 2)
           Object.assign(d, {
+            coverage: staged.coverage,
             finish: staged.finish,
             color: staged.color,
             color2: staged.color2,
           });
-        if (i === 4 || i === 5) {
+        if (i === 3 || i === 4) {
           const types = staged.items.filter((x) =>
-            i === 4 ? x.type.startsWith("pipe-") : !x.type.startsWith("pipe-"),
+            i === 3 ? x.type.startsWith("pipe-") : !x.type.startsWith("pipe-"),
           );
           d.items.push(
             ...clone(types).filter((x) => !d.items.some((y) => y.id === x.id)),
           );
         }
-        if (i === 6)
+        if (i === 5)
           for (const key of [
             "text",
             "textColor",
@@ -1374,7 +1352,7 @@ export async function createEditor(root, payload, app) {
             "textPlacement",
           ])
             d[key] = staged[key];
-        if (i === 7)
+        if (i === 6)
           for (const key of ["board", "box", "ribbon", "card", "sticker"])
             d[key] = staged[key];
       }
@@ -1389,8 +1367,8 @@ export async function createEditor(root, payload, app) {
     const next = root.querySelector('[data-ed="next"]');
     if (next)
       next.innerHTML =
-        icon(step === 7 ? "eye" : "next", 16) +
-        (step === 7 ? "欣赏成品" : "下一步");
+        icon(step === 6 ? "eye" : "next", 16) +
+        (step === 6 ? "欣赏成品" : "下一步");
   }
   function setColor(k, val, panel = true) {
     if (k === "piping") {
@@ -1408,10 +1386,6 @@ export async function createEditor(root, payload, app) {
           d[k] = val;
           if (k === "color" || k === "color2") {
             paintPot = null;
-            if (step === 3 && !d.coverage) {
-              d.coverage = 1;
-              delete d.creamPaint;
-            }
             if (k === "color" && d.creamPaint)
               for (const stroke of d.creamPaint.strokes || [])
                 if (stroke.action === "spread") stroke.color = val;
@@ -1428,7 +1402,7 @@ export async function createEditor(root, payload, app) {
     view.dispose();
     preview = toPreview;
     auto = toPreview;
-    showWrapped = !toPreview && step === 7;
+    showWrapped = !toPreview && step === 6;
     cut = false;
     angle = Number.isFinite(d.referenceAngle) ? "reference" : "angle";
     shell();
@@ -1517,41 +1491,10 @@ export async function createEditor(root, payload, app) {
     const key = el.dataset.key,
       val = el.dataset.val,
       cmd = el.dataset.ed;
-    app.play(step === 7 ? "box" : "tap");
-    if (cmd === "mix-bowl") {
-      root.dispatchEvent(new CustomEvent("sweetie:mix", { detail: d.color }));
-      return;
-    }
-    if (cmd === "third") {
-      mutate(() => {
-        d.color3 = d.color3 ? null : "#f1d7a9";
-        if (d.color3) d.finish = "gradient";
-        if (!d.coverage) d.coverage = 1;
-      });
-      return;
-    }
-    if (cmd === "lighten" || cmd === "deepen") {
-      const rgb = d.color
-        .slice(1)
-        .match(/../g)
-        .map((hex) => parseInt(hex, 16));
-      setColor(
-        "color",
-        "#" +
-          rgb
-            .map((v) =>
-              Math.round(v * 0.86 + (cmd === "lighten" ? 255 : 58) * 0.14)
-                .toString(16)
-                .padStart(2, "0"),
-            )
-            .join(""),
-      );
-      return;
-    }
-
+    app.play(step === 6 ? "box" : "tap");
     if (cmd === "step") changeStep(+val);
     if (cmd === "next") {
-      if (step === 7) resetView(true);
+      if (step === 6) resetView(true);
       else changeStep(step + 1);
     }
     if (cmd === "clear-letter-position") {
@@ -1600,10 +1543,7 @@ export async function createEditor(root, payload, app) {
       mutate(() => {
         d[key] = ["size", "layers"].includes(key) ? Number(val) : val;
         if (key === "layers") {
-          d.fillings = Array.from(
-            { length: d.layers },
-            (_, i) => d.fillings[i] || "cream",
-          );
+          d.fillings = d.fillings.slice(0, d.layers);
           if (d.fillingPieces) d.fillingPieces.length = d.layers;
           if (d.fillingCoverage) d.fillingCoverage.length = d.layers;
           if (d.fillingPaint) d.fillingPaint.length = d.layers;
@@ -1676,9 +1616,6 @@ export async function createEditor(root, payload, app) {
       view.cameraView(assembly ? "spread" : "angle");
       cut = false;
       view.setCut(false);
-      if (assembly && !d.fillings[tier]) {
-        mutate(() => (d.fillings[tier] = "cream"));
-      }
       updateAssembly();
       setMode(assembly ? "fill" : "orbit");
       drawer();
@@ -1696,6 +1633,7 @@ export async function createEditor(root, payload, app) {
     }
     if (cmd === "fill-all") {
       mutate(() => {
+        d.fillings[tier] ||= "cream";
         d.fillingCoverage ??= [];
         d.fillingCoverage[tier] = 1;
         if (d.fillingPaint) delete d.fillingPaint[tier];
@@ -1781,7 +1719,7 @@ export async function createEditor(root, payload, app) {
             ? "reference"
             : "angle"
           : val;
-      view.cameraView(!preview && step === 6 ? "lettering" : angle);
+      view.cameraView(!preview && step === 5 ? "lettering" : angle);
       if (preview) {
         auto = false;
         view.setAuto(false);
@@ -1981,7 +1919,7 @@ export async function createEditor(root, payload, app) {
       lastPaintPoint = null;
       stroke = false;
       gestureSaved = false;
-      if (step === 4 && mode === "pipe" && !preview) drawer();
+      if (step === 3 && mode === "pipe" && !preview) drawer();
     }
   }
   function keys(e) {
@@ -2022,8 +1960,6 @@ export async function createEditor(root, payload, app) {
         },
       }),
     );
-  const applyMix = (e) => setColor("color", e.detail);
-  root.addEventListener("sweetie:mixed", applyMix);
   narrow.addEventListener("change", placeLetterEntry);
   root.addEventListener("click", click);
   root.addEventListener("input", input);
@@ -2037,7 +1973,6 @@ export async function createEditor(root, payload, app) {
     dispose() {
       if (disposed) return;
       disposed = true;
-      root.removeEventListener("sweetie:mixed", applyMix);
       narrow.removeEventListener("change", placeLetterEntry);
       releaseScrape();
       draft();

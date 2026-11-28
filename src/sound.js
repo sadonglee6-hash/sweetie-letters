@@ -15,6 +15,36 @@ let ctx,
   unlocked = false;
 export const audioSettings = () => ({ ...settings });
 export const soundEnabled = () => settings.sound;
+let meowBuffer, meowBusy = false;
+function loadMeow() {
+  if (!meowBuffer) {
+    meowBuffer = fetch("./assets/audio/kitten.mp3")
+      .then(response => {
+        if (!response.ok) throw Error("cat audio");
+        return response.arrayBuffer();
+      })
+      .then(bytes => ctx.decodeAudioData(bytes))
+      .catch(() => { meowBuffer = null; return null; });
+  }
+  return meowBuffer;
+}
+async function meow() {
+  if (meowBusy) return;
+  meowBusy = true;
+  const buffer = await loadMeow();
+  if (!buffer || !settings.sound || document.hidden || scene !== "street") {
+    meowBusy = false;
+    return;
+  }
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.connect(buses.sound);
+  source.onended = () => {
+    source.disconnect();
+    meowBusy = false;
+  };
+  source.start();
+}
 function gains() {
   if (!ctx) return;
   for (const key of ["music", "sound"])
@@ -137,6 +167,7 @@ export function startAudio() {
       buses[key].connect(ctx.destination);
     }
     gains();
+    if (settings.sound && scene === "street") loadMeow();
   }
   unlocked = true;
   if (ctx.state !== "running") ctx.resume().catch(() => {});
@@ -162,8 +193,7 @@ export function play(kind = "tap") {
     return;
   }
   if (kind === "cat") {
-    tone(590, 0, 0.3, 0.045, "sound", "triangle", 1.3);
-    tone(755, 0.16, 0.25, 0.026, "sound", "sine", 0.67);
+    meow();
     return;
   }
   if (["paper", "box", "pipe", "sugar", "scrape"].includes(kind)) {

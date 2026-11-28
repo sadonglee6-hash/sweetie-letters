@@ -98,9 +98,6 @@ export function Story({
           transition={{ duration: 0.32 }}
         />
       </AnimatePresence>
-      {line.id === "welcome" && (
-        <div className="welcome-bubble">欢迎光临 Sweetie～！</div>
-      )}
       <div className="dialogue">
         <button
           className="letter"
@@ -155,7 +152,7 @@ export function makeLine(
   if (id === "welcome")
     return {
       id,
-      text: "今天想为谁准备一份甜蜜呢？",
+      text: "欢迎光临Sweetie～！",
       pose: "wave",
       options: choices([
         ["我想亲手设计一个蛋糕。", "design"],

@@ -1,15 +1,12 @@
-import React, { useEffect, useRef, useState, lazy, Suspense } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { art, go, useGame, workPayload } from "./state";
 import { readLocal } from "../src/storage.js";
 import { blankDesign } from "../src/recipes.js";
 import { play } from "../src/sound.js";
-import { Panel } from "./Room";
-const Mixing = lazy(() => import("./Mixing"));
 export default function Studio() {
   const root = useRef<HTMLDivElement>(null),
     sheet = useRef<HTMLDialogElement>(null),
     contents = useRef<HTMLDivElement>(null);
-  const [mix, setMix] = useState("");
   const [toast, message] = useState(""),
     [mia, setMia] = useState(""),
     [done, setDone] = useState(false);
@@ -20,7 +17,7 @@ export default function Studio() {
       timer: number;
     const rootEl = root.current!;
     const payload = workPayload.value ||
-      readLocal("draft", null) || { design: blankDesign(), workflowVersion: 3 };
+      readLocal("draft", null) || { design: blankDesign(), workflowVersion: 4 };
     workPayload.value = null;
     function notify(text: string) {
       message(text);
@@ -32,8 +29,6 @@ export default function Studio() {
       setMia(text);
       setDone(!!finish);
     };
-    const mixing = (e: Event) => setMix((e as CustomEvent).detail);
-    rootEl.addEventListener("sweetie:mix", mixing);
     rootEl.addEventListener("sweetie:companion", say);
     import("../src/editor.js")
       .then(async ({ createEditor }) => {
@@ -59,7 +54,6 @@ export default function Studio() {
     return () => {
       live = false;
       window.clearTimeout(timer);
-      rootEl.removeEventListener("sweetie:mix", mixing);
       rootEl.removeEventListener("sweetie:companion", say);
       instance?.dispose();
     };
@@ -88,21 +82,6 @@ export default function Studio() {
         </button>
         <div ref={contents} />
       </dialog>
-      {mix && (
-        <Panel title="调一碗奶油" close={() => setMix("")}>
-          <Suspense fallback={<p>正在拿出奶油碗…</p>}>
-            <Mixing
-              base={mix}
-              onUse={(color) => {
-                root.current?.dispatchEvent(
-                  new CustomEvent("sweetie:mixed", { detail: color }),
-                );
-                setMix("");
-              }}
-            />
-          </Suspense>
-        </Panel>
-      )}
       {companion && mia && (
         <div className="companion" role="status">
           <img

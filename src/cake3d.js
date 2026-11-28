@@ -1003,7 +1003,7 @@ function buildCake(g, d, cut, geometry, assembly = null) {
   return targets;
 }
 
-function pedestal(g, d, geometry) {
+function pedestal(g, d, geometry, transfer, glaze) {
   const r = geometry.baseBoard,
     m = material(
       { ivory: "#fbefda", rose: "#e1bdc0", gold: "#e4c690" }[d.board] ||
@@ -1024,13 +1024,16 @@ function pedestal(g, d, geometry) {
     [0.8, -0.022, 0],
     [0.001, -0.004, 0],
   ];
-  add(
-    g,
-    skin("round", r, lip, 0, TAU, (a, py, rr) =>
-      rr > 0.9 ? 0.016 * Math.cos(40 * a) : 0,
-    ),
-    m,
-  );
+  const rim = (a, y, rr) =>
+    rr > 0.9 ? (transfer ? 0.002 : 0.016) * Math.cos(40 * a) : 0;
+  const dish = skin("round", r, lip, 0, TAU, rim);
+  const dishMaterial = glaze ? m.clone() : m;
+  if (glaze) {
+    dishMaterial.map = glaze;
+    dishMaterial.roughness = 0.29;
+  }
+  const dishMesh = add(g, dish, dishMaterial);
+  dishMesh.userData.localMat = !!glaze;
   const stem = [
     [0.001, floorY + 0.007, 0],
     [0.427, floorY + 0.007, 0],
@@ -1052,7 +1055,22 @@ function pedestal(g, d, geometry) {
     [0.391, -0.108, 1],
     [0.001, -0.108, 0],
   ];
-  add(g, skin("round", r, stem), m);
+  const foot = skin("round", r, stem, 0, TAU, (a, y, radius) =>
+    0.016 * r * Math.cos(14 * a) * Math.max(0, radius - 0.15),
+  );
+  const footMaterial = transfer ? m.clone() : m;
+  if (transfer) {
+    const uv = foot.getAttribute("uv");
+    const position = foot.getAttribute("position");
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, uv.getX(i) * 3, (position.getY(i) - floorY - 0.015) / 0.32);
+    }
+    footMaterial.map = transfer;
+    footMaterial.color.multiply(new T.Color("#f2d9cc"));
+  }
+  const footMesh = add(g, foot, footMaterial);
+  footMesh.userData.localMat = !!transfer;
+  if (transfer) footMesh.scale.set(1.12, 1, 1.12);
   add(
     g,
     skin(
@@ -1064,7 +1082,7 @@ function pedestal(g, d, geometry) {
       ],
       0,
       TAU,
-      (a) => 0.016 * Math.cos(40 * a),
+      (a) => rim(a, 0, 1),
     ),
     gold,
   );
@@ -2256,12 +2274,19 @@ export function createViewport(host, callbacks = {}) {
   scene.fog = new T.FogExp2("#d1b9a5", 0.014);
   const shadow = contact(scene, 0.95);
   const photographic = !!callbacks.photographic;
-  let backdrop = null;
+  let backdrop = null, transfer = null, glaze = null;
   if (photographic) {
     scene.background = null;
     scene.fog = null;
     floor.visible = false;
-    shadow.position.y = callbacks.photoMode ? floorY + 0.002 : -0.0008;
+    shadow.position.y = floorY + 0.002;
+    transfer = new T.TextureLoader().load("./assets/scenes/objects/pedestal-transfer.webp", () => request());
+    transfer.colorSpace = T.SRGBColorSpace;
+    transfer.wrapS = T.RepeatWrapping;
+    glaze = new T.TextureLoader().load("./assets/scenes/objects/ceramic-glaze.webp", request);
+    glaze.colorSpace = T.SRGBColorSpace;
+    glaze.wrapS = glaze.wrapT = T.RepeatWrapping;
+    glaze.repeat.set(3, 3);
     backdrop = new T.TextureLoader().load(
       "./assets/scenes/" +
         (callbacks.photoMode ? "photography" : "workshop") +
@@ -2431,13 +2456,15 @@ export function createViewport(host, callbacks = {}) {
       desiredHeight = Math.max((halfSpan * 2) / aspect, halfVertical * 2) * 1.1;
     }
     if (photographic) {
+      base.scale.y = boxed ? 1 : 1.55;
+      shadow.position.y = floorY * base.scale.y + 0.002;
       const width = t.radius;
       const fraction = callbacks.photoMode ? 0.31 : 0.315;
       desiredHeight = Math.max(
         (2 * width) / (fraction * aspect),
         (activeHeight + 0.42) * 2.45,
       );
-      focusY = callbacks.photoMode ? 0.04 : -0.04;
+      focusY = callbacks.photoMode ? 0.04 : 0.18;
       if (boxed) desiredHeight *= 1.16;
     }
     const h = desiredHeight / (2 * magnify),
@@ -2607,12 +2634,7 @@ export function createViewport(host, callbacks = {}) {
     if (bk !== plateKey) {
       plateKey = bk;
       disposeGroup(base);
-      if (!photographic || callbacks.photoMode) pedestal(base, d, geometry);
-      else if (d.board !== "ivory") {
-        pedestal(base, d, geometry);
-        base.children.slice(1).forEach((part) => (part.visible = false));
-      }
-      if (photographic) shadow.scale.setScalar(geometry.baseBoard * 0.75);
+      pedestal(base, d, geometry, transfer, glaze);
       shadow.scale.setScalar(geometry.baseBoard / 1.5);
     }
     if (showProps && propsKey !== bk) {
@@ -3212,6 +3234,8 @@ export function createViewport(host, callbacks = {}) {
     dispose() {
       destroyed = true;
       backdrop?.dispose();
+      transfer?.dispose();
+      glaze?.dispose();
       cancelAnimationFrame(raf);
       ro.disconnect();
       for (const [evt, fn, opts] of events)

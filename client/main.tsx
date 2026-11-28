@@ -133,7 +133,7 @@ function App() {
       if (a === "suggested")
         Object.assign(d, { shape: c.shape, size: c.size, color: c.color });
       explore();
-      startWork({ design: d, workflowVersion: 3 });
+      startWork({ design: d, workflowVersion: 4 });
       return;
     }
     setLine(a);
@@ -162,7 +162,7 @@ function App() {
       setModal("photo");
       return;
     }
-    startWork({ design: blankDesign(), workflowVersion: 3 });
+    startWork({ design: blankDesign(), workflowVersion: 4 });
   }
   const lobby: Spot[] = [
     {
@@ -210,7 +210,7 @@ function App() {
     {
       id: "radio",
       name: "打开收音机",
-      box: [68, 39, 8, 10],
+      box: [86, 84, 12, 14],
       act: () => setModal("settings"),
     },
     {
@@ -440,7 +440,7 @@ function App() {
               )}
               <button
                 onClick={() =>
-                  startWork({ design: blankDesign(), workflowVersion: 3 })
+                  startWork({ design: blankDesign(), workflowVersion: 4 })
                 }
               >
                 从空白蛋糕胚开始

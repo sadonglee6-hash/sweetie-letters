@@ -361,7 +361,7 @@ export function materials(design) {
 }
 export function stageDesign(design, stepIndex) {
   const staged = JSON.parse(JSON.stringify(design));
-  const step = Math.min(7, Math.max(0, Math.floor(stepIndex || 0)));
+  const step = Math.min(6, Math.max(0, Math.floor(stepIndex || 0)));
   if (step < 1) {
     staged.fillings = [];
     staged.fillingPieces = [];
@@ -377,11 +377,11 @@ export function stageDesign(design, stepIndex) {
     staged.color = "#fff3df";
     staged.color2 = "#fff3df";
   }
-  if (step < 4) staged.items = [];
-  if (step === 4)
+  if (step < 3) staged.items = [];
+  if (step === 3)
     staged.items = staged.items.filter((item) => item.type.startsWith("pipe-"));
-  if (step < 6) staged.text = "";
-  if (step < 7)
+  if (step < 5) staged.text = "";
+  if (step < 6)
     Object.assign(staged, {
       board: "ivory",
       box: "none",
@@ -1113,7 +1113,6 @@ for (const r of storyRecipes) {
       (d.fillings.map(label).join("、") || "香草奶油") +
       "夹心。",
     "用刮刀抹开奶油，完成" + label(d.finish) + "表面。",
-    "把陶瓷碗中的奶油调成配方底色 " + d.color + "，可以再加一点自己的颜色。",
     "沿边缘挤出" +
       [
         ...new Set(
@@ -1140,9 +1139,6 @@ for (const r of storyRecipes) {
     "选好底托、纸盒和缎带，把这份心意收进礼盒。",
   ];
 }
-for (const recipe of legacyRecipes)
-  if (recipe.tips.length === 7)
-    recipe.tips.splice(3, 0, "在陶瓷碗中调出配方的奶油颜色。");
 export const recipes = [...storyRecipes, ...legacyRecipes];
 
 // The journal uses preset references today. A future image provider receives a

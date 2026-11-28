@@ -12,8 +12,10 @@
 
 `client/` 包含 React、Zustand、视觉小说、物件热区、橱窗手札和声音设置。分层店门使用 GSAP，人物切换使用 Motion。归一化热区以正式场景画幅为坐标空间。
 
-`src/` 包含 Three.js 蛋糕、射线拾取、涂抹、裱花、定制需求和导出模块。书中的可旋转模型通过 React Three Fiber 和 Drei 使用同一套蛋糕几何与配方。`public/assets/` 存放切分后的场景、人物、UI、食材和模型。调色陶瓷碗可通过 Blender 后台运行 `scripts/mixing-bowl.py` 重新生成。
+`src/` 包含 Three.js 蛋糕、射线拾取、涂抹、裱花、定制需求和导出模块。书中的可旋转模型通过 React Three Fiber 和 Drei 使用同一套蛋糕几何与配方。`public/assets/` 存放切分后的场景、人物、UI、食材和模型。
 
 作品存储在 IndexedDB，受限环境下回退到浏览器本地存储。演示需求单包含用料、规格、表面坐标、角度、比例、包装和估价，实际制作条件及价格由蛋糕师确认。游戏不接收支付或提交商家订单。
 
 代码依赖保留各自许可证。店铺场景、Mia 和交互 UI 使用项目提供的正式美术。
+
+街边猫叫使用 George Miquilena 的实录，经降音量与淡入淡出处理。[原始录音与 CC0 授权](https://commons.wikimedia.org/wiki/File:Maullido_de_gata_hembra_joven.ogg)。

@@ -1431,6 +1431,28 @@ body[data-page="edit"] #footer {
   align-items: center;
   box-shadow: 0 4px 16px #75583d14;
 }
+.stage-tools .tool-icon {
+  position: relative;
+}
+.stage-tools .tool-icon::after {
+  content: attr(aria-label);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%);
+  padding: 5px 9px;
+  white-space: nowrap;
+  border-radius: 7px;
+  background: #50392f;
+  color: #fff6e8;
+  font: 500 12px/1.45 var(--sans);
+  box-shadow: 0 2px 7px #34201733;
+  pointer-events: none;
+  visibility: hidden;
+}
+.stage-tools .tool-icon:is(:hover, :focus-visible)::after {
+  visibility: visible;
+}
 .stage-tools > i {
   height: 14px;
   width: 1px;
